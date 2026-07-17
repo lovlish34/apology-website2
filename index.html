@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>For You 💚💙</title>
+    <style>
+        :root {
+            --bg-grad-1: #0B192C;
+            --bg-grad-2: #1E3E62;
+            --primary-green: #4E9F3D;
+            --primary-blue: #00ADB5;
+            --glass-bg: rgba(255, 255, 255, 0.06);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --glass-glow: rgba(0, 173, 181, 0.2);
+            --text-main: #EEEEEE;
+            --text-muted: #B2B2B2;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: linear-gradient(135deg, var(--bg-grad-1), var(--bg-grad-2));
+            color: var(--text-main);
+            min-height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #bg-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .audio-controls {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 100;
+            display: flex;
+            gap: 10px;
+        }
+
+        .audio-btn {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 50%;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: var(--text-main);
+            cursor: pointer;
+            backdrop-filter: blur(10px);
+            transition: all 0.3s ease;
+        }
+
+        .audio-btn:hover {
+            transform: scale(1.1);
+            border-color: var(--primary-blue);
+            box-shadow: 0 0 10px var(--glass-glow);
+        }
+
+        #loading-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--bg-grad-1);
+            z-index: 999;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.8s ease;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 3px solid var(--glass-border);
+            border-top-color: var(--primary-green);
+            border-right-color: var(--primary-blue);
+            border-radius: 50%;
+            animation: spin 1s infinite linear;
+            margin-bottom: 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .game-container {
+            position: relative;
+            z-index: 10;
+            width: 90%;
+            max-width: 550px;
+            min-height: 450px;
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-radius: 24px;
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.5s ease, transform 0.5s ease;
+        }
+
+        .game-container.active {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .header-panel {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            border-bottom: 1px solid var(--glass-border);
+            padding-bottom: 15px;
+        }
+
+        .level-indicator {
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--primary-blue);
+            font-weight: 700;
+        }
+
+        .progress-bar-container {
+            width: 60%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .progress-bar-fill {
+            width: 10%;
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary-green), var(--primary-blue));
+            border-radius: 3px;
+            transition: width 0.5s ease;
+        }
+
+        .content-panel {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 10px 0;
+            overflow-y: auto;
+            max-height: 400px;
+        }
+
+        .content-panel::-webkit-scrollbar {
+            width: 4px;
+        }
+        .content-panel::-webkit-scrollbar-thumb {
+            background: var(--glass-border);
+            border-radius: 2px;
+        }
+
+        .level-title {
+            font-size: 1.6rem;
+            margin-bottom: 15px;
+            color: #FFF;
+            font-weight: 600;
+        }
+
+        .level-text {
+            font-size: 1.05rem;
+            line-height: 1.7;
+            color: var(--text-main);
+            white-space: pre-wrap;
+        }
+
+        .action-panel {
+            margin-top: 25px;
+            display: flex;
+            justify-content: center;
+            width: 100%;
+        }
+
+        .nav-btn {
+            background: linear-gradient(135deg, var(--primary-green), var(--primary-blue));
+            border: none;
+            outline: none;
+            color: white;
+            padding: 14px 32px;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0, 173, 181, 0.3);
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .nav-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(0, 173, 181, 0.5);
+        }
+
+        .nav-btn:active {
+            transform: translateY(1px);
+        }
+
+        .reasons-box {
+            width: 100%;
+            text-align: left;
+            background: rgba(0, 0, 0, 0.15);
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid var(--glass-border);
+            max-height: 250px;
+            overflow-y: auto;
+            margin-top: 20px;
+        }
+
+        .reason-item {
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            font-size: 0.95rem;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            line-height: 1.5;
+        }
+        .reason-item:last-child {
+            border-bottom: none;
+        }
+
+        #game-canvas-container {
+            position: relative;
+            width: 100%;
+            height: 250px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 16px;
+            border: 1px solid var(--glass-border);
+            overflow: hidden;
+            margin-top: 20px;
+        }
+
+        #mini-game-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .game-score {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            background: rgba(0,0,0,0.5);
+            padding: 4px 10px;
+            border-radius: 20px;
+            border: 1px solid var(--glass-border);
+        }
+
+        .game-hint {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            pointer-events: none;
+            width: 90%;
+            text-align: center;
+        }
+
+        .achievement-popup {
+            position: fixed;
+            bottom: -100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(11, 25, 44, 0.9);
+            border: 2px solid var(--primary-green);
+            padding: 15px 25px;
+            border-radius: 50px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            box-shadow: 0 10px 30px rgba(0, 255, 0, 0.2);
+            z-index: 1000;
+            transition: bottom 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .achievement-popup.show {
+            bottom: 40px;
+        }
+
+        .achievement-icon {
+            font-size: 1.5rem;
+        }
+
+        .achievement-title {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            color: var(--primary-green);
+            letter-spacing: 1px;
+            font-weight: bold;
+        }
+
+        .achievement-name {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        @media (max-width: 600px) {
+            .game-container {
+                padding: 20px;
+                min-height: 480px;
+            }
+            .level-title {
+                font-size: 1.35rem;
+            }
+            .level-text {
+                font-size: 0.95rem;
+            }
+            .nav-btn {
+                padding: 12px 24px;
+                font-size: 0.95rem;
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="bg-canvas"></canvas>
+
+    <div class="audio-controls">
+        <button class="audio-btn" id="music-toggle" title="Toggle Music">🎵</button>
+    </div>
+
+    <div id="loading-screen">
+        <div class="spinner"></div>
+        <div style="letter-spacing: 2px; font-size: 0.85rem; color: var(--text-muted);">PREPARING EXPERIENCE</div>
+    </div>
+
+    <div class="game-container" id="main-card">
+        <div class="header-panel">
+            <div class="level-indicator" id="level-idx">Level 1 / 10</div>
+            <div class="progress-bar-container">
+                <div class="progress-bar-fill" id="progress-fill"></div>
+            </div>
+        </div>
+
+        <div class="content-panel" id="current-content">
+        </div>
+
+        <div class="action-panel">
+            <button class="nav-btn" id="action-btn">Next Level</button>
+        </div>
+    </div>
+
+    <div class="achievement-popup" id="achievement">
+        <div class="achievement-icon">🏆</div>
+        <div>
+            <div class="achievement-title">Achievement Unlocked</div>
+            <div class="achievement-name" id="achievement-label">First Step</div>
+        </div>
+    </div>
+
+    <script>
+        const SoundEngine = {
+            ctx: null,
+            isMuted: false,
+            bgInterval: null,
+
+            init() {
+                this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+            },
+
+            playTone(freq, type, duration, gainStart, delay = 0) {
+                if (this.isMuted || !this.ctx) return;
+                setTimeout(() => {
+                    try {
+                        let osc = this.ctx.createOscillator();
+                        let gainNode = this.ctx.createGain();
+                        osc.type = type;
+                        osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                        gainNode.gain.setValueAtTime(gainStart, this.ctx.currentTime);
+                        gainNode.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                        osc.connect(gainNode);
+                        gainNode.connect(this.ctx.destination);
+                        osc.start();
+                        osc.stop(this.ctx.currentTime + duration);
+                    } catch(e){}
+                }, delay);
+            },
+
+            playClick() {
+                this.playTone(600, 'sine', 0.1, 0.1);
+            },
+
+            playLevelUp() {
+                this.playTone(400, 'sine', 0.15, 0.1, 0);
+                this.playTone(600, 'sine', 0.15, 0.1, 80);
+                this.playTone(900, 'sine', 0.3, 0.1, 160);
+            },
+
+            playCollect() {
+                this.playTone(880, 'sine', 0.1, 0.15);
+            },
+
+            startBackgroundMusic() {
+                if(this.bgInterval) clearInterval(this.bgInterval);
+                
+                const chords = [
+                    [261.63, 329.63, 392.00, 523.25], 
+                    [349.23, 440.00, 523.25, 698.46], 
+                    [293.66, 349.23, 440.00, 587.33], 
+                    [392.00, 493.88, 587.33, 783.99]  
+                ];
+                let currentChordIdx = 0;
+                let noteIdx = 0;
+
+                const playNextNote = () => {
+                    if (this.isMuted) return;
+                    let chord = chords[currentChordIdx];
+                    let note = chord[noteIdx % chord.length];
+                    this.playTone(note, 'sine', 1.5, 0.03);
+                    
+                    noteIdx++;
+                    if(noteIdx % 4 === 0) {
+                        currentChordIdx = (currentChordIdx + 1) % chords.length;
+                    }
+                };
+
+                playNextNote();
+                this.bgInterval = setInterval(playNextNote, 800);
+            },
+
+            toggle() {
+                this.isMuted = !this.isMuted;
+                if(!this.isMuted && this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+                return this.isMuted;
+            }
+        };
+
+        const BackgroundSystem = {
+            canvas: null,
+            ctx: null,
+            elements: [],
+            isEnding: false,
+
+            init() {
+                this.canvas = document.getElementById('bg-canvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.resize();
+                window.addEventListener('resize', () => this.resize());
+
+                for (let i = 0; i < 40; i++) {
+                    this.elements.push(this.createElement(false));
+                }
+
+                this.animate();
+            },
+
+            resize() {
+                this.canvas.width = window.innerWidth;
+                this.canvas.height = window.innerHeight;
+            },
+
+            createElement(forceHeart = false) {
+                const isHeart = forceHeart || Math.random() > 0.6;
+                return {
+                    x: Math.random() * this.canvas.width,
+                    y: Math.random() * this.canvas.height + this.canvas.height,
+                    size: Math.random() * 8 + 4,
+                    speed: Math.random() * 1 + 0.5,
+                    opacity: Math.random() * 0.5 + 0.2,
+                    isHeart: isHeart,
+                    wobble: Math.random() * 100,
+                    wobbleSpeed: Math.random() * 0.02 + 0.01,
+                    color: Math.random() > 0.5 ? '#4E9F3D' : '#00ADB5'
+                };
+            },
+
+            drawHeart(ctx, x, y, size) {
+                ctx.beginPath();
+                ctx.moveTo(x, y + size / 4);
+                ctx.quadraticCurveTo(x, y, x + size / 2, y);
+                ctx.quadraticCurveTo(x + size, y, x + size, y + size / 3);
+                ctx.quadraticCurveTo(x + size, y + size * 0.75, x, y + size * 1.2);
+                ctx.quadraticCurveTo(x - size, y + size * 0.75, x - size, y + size / 3);
+                ctx.quadraticCurveTo(x - size, y, x - size / 2, y);
+                ctx.quadraticCurveTo(x, y, x, y + size / 4);
+                ctx.closePath();
+                ctx.fill();
+            },
+
+            triggerFinaleRain() {
+                this.isEnding = true;
+                for (let i = 0; i < 100; i++) {
+                    let el = this.createElement(true);
+                    el.y = Math.random() * -this.canvas.height;
+                    el.speed = Math.random() * 2 + 1.5;
+                    this.elements.push(el);
+                }
+            },
+
+            animate() {
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+                this.elements.forEach((el, index) => {
+                    if (this.isEnding) {
+                        el.y += el.speed;
+                        if (el.y > this.canvas.height) el.y = -20;
+                    } else {
+                        el.y -= el.speed;
+                        if (el.y < -20) {
+                            this.elements[index] = this.createElement(false);
+                        }
+                    }
+
+                    el.wobble += el.wobbleSpeed;
+                    let renderX = el.x + Math.sin(el.wobble) * 15;
+
+                    this.ctx.fillStyle = el.color;
+                    this.ctx.globalAlpha = el.opacity;
+
+                    if (el.isHeart) {
+                        this.drawHeart(this.ctx, renderX, el.y, el.size);
+                    } else {
+                        this.ctx.beginPath();
+                        this.ctx.arc(renderX, el.y, el.size / 2, 0, Math.PI * 2);
+                        this.ctx.fill();
+                    }
+                });
+
+                this.ctx.globalAlpha = 1.0;
+                requestAnimationFrame(() => this.animate());
+            }
+        };
+
+        const LevelData = [
+            {
+                title: "🎮 Level 1 — Press Start",
+                text: "Hi, my love 💚💙\n\nI made this little game because I wanted to say something from my heart.\n\nI know things haven't been easy, and I know I don't always find the right words at the right time. But every screen you open here is a piece of what I truly feel.\n\nPlease play till the end. ❤️",
+                btnText: "Enter My Heart"
+            },
+            {
+                title: "💚 Level 2 — A Small Truth",
+                text: "I need to start with the most important thing:\n\nI'm sorry.\n\nI'm sorry for the moments when my words hurt you, for the times I didn't understand you properly, and for every tear, disappointment, or silence that came because of me.\n\nYou deserve care, patience, and love, and I regret every moment when I failed to show that the way I should have.",
+                btnText: "Continue"
+            },
+            {
+                title: "💙 Level 3 — My Mistakes",
+                text: "I know an apology means little if I don't admit my mistakes honestly.\n\nI made mistakes. I said things I shouldn't have said. I reacted when I should have listened. I let my emotions become bigger than my understanding.\n\nI'm not proud of those moments. But I am trying to learn from them, because losing your trust would be one of the biggest losses of my life.",
+                btnText: "Look Back With Me"
+            },
+            {
+                title: "🌊 Level 4 — Memories",
+                text: "When I think about us, I don't first remember the arguments.\n\nI remember your smile.\n\nI remember the way my day became better just because you were there. I remember our conversations, our jokes, our random moments, and the feeling that someone truly mattered to me.\n\nThose memories are precious to me, and I hope they always will be.",
+                btnText: "Look Forward" /* Removed gallery type from here */
+            },
+            {
+                title: "💚 Level 5 — Why I Love You",
+                text: "Here are some of the simple reasons why you mean so much to me:",
+                btnText: "Hold On To These",
+                type: "reasons"
+            },
+            {
+                title: "⭐ Level 6 — My Promise",
+                text: "I can't promise that I will never make another mistake.\n\nBut I can promise that I will keep trying to become better. I will try to listen more carefully, speak more gently, and understand more deeply.\n\nLove is not just about saying \"I love you.\" It's about showing it through actions, and I want my actions to match my words.",
+                btnText: "Unlock Miniature Game"
+            },
+            {
+                title: "💎 Level 7 — Hidden Hearts",
+                text: "Every heart you collect represents something I never want to lose.\n\nCatch 7 hearts to proceed.",
+                btnText: "Skip Mini-Game",
+                type: "game"
+            },
+            {
+                title: "🎁 Level 8 — A Letter From Me",
+                text: "Dear Love,\n\nIf I could sit beside you right now, I would tell you this quietly:\n\nyou matter to me more than I know how to explain.\n\nThank you for the love you gave me, for the patience you showed me, and for the moments you shared with me. I know I haven't been perfect, but my feelings for you have always been real.\n\nNo matter what happens, I will always be grateful that our paths crossed.\n\n— Yours ❤️",
+                btnText: "The Next Step"
+            },
+            {
+                title: "🌈 Level 9 — The Big Question",
+                text: "I am not asking you to forget everything overnight.\n\nI am only asking for a chance to prove that I can do better than I did before.\n\nAnd if you need time, I will respect that. If you need space, I will respect that too.\n\nYour feelings matter, and I never want my love to become pressure.",
+                btnText: "Final Gateway"
+            },
+            {
+                title: "❤️ Level 10 — Final Level ❤️",
+                text: "You reached the end. 💚💙\n\nSo here is the simplest truth I know:\n\nI love you.\n\nNot just in the happy moments, not just when everything is easy, but even now, when things feel complicated and imperfect.\n\nI don't know what tomorrow will look like. But I do know that meeting you changed my life in a beautiful way, and a part of my heart will always care for you deeply.\n\nThank you for playing this little game, for reading my words, and for being someone so important to me.\n\nI love you. Always. 💚💙❤️",
+                btnText: "💚 Thank You for Playing 💙",
+                type: "finale"
+            }
+        ];
+
+        const ReasonsArray = [
+            "Your smile makes my day brighter.",
+            "Your laugh is my favorite sound.",
+            "You care deeply about people you love.",
+            "You make ordinary moments feel special.",
+            "You understand me in ways others don't.",
+            "You inspire me to become better.",
+            "You are strong even when you don't realize it.",
+            "You make me feel lucky.",
+            "You make my world feel warmer.",
+            "And because you are simply you—and that's enough for me. 💚💙"
+        ];
+
+        const GameController = {
+            currentLevel: 0,
+            typewriterTimeout: null,
+            miniGameActive: false,
+
+            init() {
+                setTimeout(() => {
+                    const loader = document.getElementById('loading-screen');
+                    loader.style.opacity = 0;
+                    setTimeout(() => loader.style.display = 'none', 800);
+                    
+                    document.getElementById('main-card').classList.add('active');
+                    this.loadLevel(0);
+                }, 1500);
+
+                document.getElementById('action-btn').addEventListener('click', () => this.handleAction());
+                document.getElementById('music-toggle').addEventListener('click', (e) => {
+                    SoundEngine.init();
+                    let muted = SoundEngine.toggle();
+                    e.target.innerText = muted ? "❌" : "🎵";
+                    if(!muted) SoundEngine.startBackgroundMusic();
+                });
+            },
+
+            loadLevel(index) {
+                if (index >= LevelData.length) return;
+                this.currentLevel = index;
+                this.miniGameActive = false;
+
+                SoundEngine.init();
+                if(index === 0) SoundEngine.startBackgroundMusic();
+
+                document.getElementById('level-idx').innerText = `Level ${index + 1} / ${LevelData.length}`;
+                document.getElementById('progress-fill').style.width = `${((index + 1) / LevelData.length) * 100}%`;
+                
+                const contentPanel = document.getElementById('current-content');
+                contentPanel.innerHTML = '';
+
+                const data = LevelData[index];
+
+                const h2 = document.createElement('h2');
+                h2.className = 'level-title';
+                h2.innerText = data.title;
+                contentPanel.appendChild(h2);
+
+                const txtDiv = document.createElement('div');
+                txtDiv.className = 'level-text';
+                contentPanel.appendChild(txtDiv);
+
+                const actionBtn = document.getElementById('action-btn');
+                actionBtn.innerText = data.btnText;
+                actionBtn.style.display = (data.type === 'game') ? 'none' : 'inline-flex';
+
+                this.typewrite(txtDiv, data.text, () => {
+                    this.renderSpecialContent(data.type, contentPanel);
+                });
+
+                this.triggerAchievements(index);
+            },
+
+            typewrite(element, text, callback) {
+                if (this.typewriterTimeout) clearTimeout(this.typewriterTimeout);
+                let idx = 0;
+                element.textContent = '';
+                
+                const writeChar = () => {
+                    if (idx < text.length) {
+                        element.textContent += text.charAt(idx);
+                        idx++;
+                        this.typewriterTimeout = setTimeout(writeChar, 15);
+                    } else if (callback) {
+                        callback();
+                    }
+                };
+                writeChar();
+            },
+
+            renderSpecialContent(type, container) {
+                if (!type) return;
+
+                if (type === 'reasons') {
+                    const rBox = document.createElement('div');
+                    rBox.className = 'reasons-box';
+                    ReasonsArray.forEach((reason, i) => {
+                        const item = document.createElement('div');
+                        item.className = 'reason-item';
+                        item.innerHTML = `<span>${i+1}.</span> <span>${reason}</span>`;
+                        rBox.appendChild(item);
+                    });
+                    container.appendChild(rBox);
+                }
+                else if (type === 'game') {
+                    const canvasCont = document.createElement('div');
+                    canvasCont.id = 'game-canvas-container';
+                    canvasCont.innerHTML = `
+                        <div class="game-score" id="score-board">Hearts Collected: 0 / 7</div>
+                        <canvas id="mini-game-canvas"></canvas>
+                        <div class="game-hint">Move mouse or drag finger to catch the dropping hearts!</div>
+                    `;
+                    container.appendChild(canvasCont);
+                    this.startMiniGame();
+                }
+            },
+
+            handleAction() {
+                SoundEngine.playClick();
+                if (this.currentLevel === LevelData.length - 1) {
+                    this.triggerBonusPopup();
+                    return;
+                }
+                SoundEngine.playLevelUp();
+                this.loadLevel(this.currentLevel + 1);
+            },
+
+            triggerAchievements(idx) {
+                const labels = [
+                    "Sincere Intentions 💚", "The Core Apology 💙", "Accepting Faults 🌿", 
+                    "Nostalgic Vault 🌊", "Pure Reasons ✨", "True Promises ⭐", 
+                    "Heart Finder 💎", "Deep Letters 🎁", "Utmost Respect 🌈", "Infinite Bound ❤️"
+                ];
+                
+                setTimeout(() => {
+                    const popup = document.getElementById('achievement');
+                    document.getElementById('achievement-label').innerText = labels[idx];
+                    popup.classList.add('show');
+                    setTimeout(() => popup.classList.remove('show'), 3500);
+                }, 1000);
+            },
+
+            triggerBonusPopup() {
+                BackgroundSystem.triggerFinaleRain();
+                const popup = document.getElementById('achievement');
+                popup.style.border = "2px solid #00ADB5";
+                popup.style.boxShadow = "0 10px 30px rgba(0, 173, 181, 0.4)";
+                document.getElementById('achievement-label').innerHTML = "<span style='color:#00ADB5'>My Heart ❤️</span><br><span style='font-size:12px;color:#fff;'>Reward: Infinite love for you 💚💙</span>";
+                popup.classList.add('show');
+            },
+
+            startMiniGame() {
+                this.miniGameActive = true;
+                const canvas = document.getElementById('mini-game-canvas');
+                const ctx = canvas.getContext('2d');
+                
+                const container = document.getElementById('game-canvas-container');
+                canvas.width = container.clientWidth;
+                canvas.height = 250;
+
+                let score = 0;
+                let basket = { x: canvas.width / 2, y: canvas.height - 25, width: 60, height: 10 };
+                let hearts = [];
+                const heartMeanings = [
+                    "your trust 💚", "your smile 💙", "your happiness 💚", 
+                    "your comfort 💙", "our memories 💚", "our bond 💙", "the chance to make things right ❤️"
+                ];
+
+                const spawnHeart = () => {
+                    if (!this.miniGameActive) return;
+                    hearts.push({
+                        x: Math.random() * (canvas.width - 20) + 10,
+                        y: -10,
+                        speed: Math.random() * 1.5 + 1.5,
+                        size: 12
+                    });
+                    if (score < 7) setTimeout(spawnHeart, 1200);
+                };
+                spawnHeart();
+
+                const updateBasketPos = (clientX) => {
+                    const rect = canvas.getBoundingClientRect();
+                    basket.x = clientX - rect.left - basket.width / 2;
+                    if(basket.x < 0) basket.x = 0;
+                    if(basket.x > canvas.width - basket.width) basket.x = canvas.width - basket.width;
+                };
+
+                canvas.addEventListener('mousemove', (e) => updateBasketPos(e.clientX));
+                canvas.addEventListener('touchmove', (e) => {
+                    if(e.touches.length > 0) updateBasketPos(e.touches[0].clientX);
+                }, { passive: true });
+
+                const drawGameHeart = (x, y, size) => {
+                    ctx.fillStyle = "#FF4B91";
+                    ctx.beginPath();
+                    ctx.moveTo(x, y + size / 4);
+                    ctx.quadraticCurveTo(x, y, x + size / 2, y);
+                    ctx.quadraticCurveTo(x + size, y, x + size, y + size / 3);
+                    ctx.quadraticCurveTo(x + size, y + size * 0.75, x, y + size * 1.2);
+                    ctx.quadraticCurveTo(x - size, y + size * 0.75, x - size, y + size / 3);
+                    ctx.quadraticCurveTo(x - size, y, x - size / 2, y);
+                    ctx.quadraticCurveTo(x, y, x, y + size / 4);
+                    ctx.closePath();
+                    ctx.fill();
+                };
+
+                const updateLoop = () => {
+                    if (!this.miniGameActive) return;
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                    ctx.fillStyle = '#00ADB5';
+                    ctx.beginPath();
+                    ctx.roundRect(basket.x, basket.y, basket.width, basket.height, 5);
+                    ctx.fill();
+
+                    hearts.forEach((heart, idx) => {
+                        heart.y += heart.speed;
+                        drawGameHeart(heart.x, heart.y, heart.size);
+
+                        if (heart.y + heart.size >= basket.y && heart.x >= basket.x && heart.x <= basket.x + basket.width) {
+                            hearts.splice(idx, 1);
+                            SoundEngine.playCollect();
+                            if(score < 7) {
+                                score++;
+                                document.getElementById('score-board').innerText = `Collected: ${score} / 7`;
+                                const textEl = document.querySelector('.level-text');
+                                if(textEl) textEl.textContent = `Collected: ${heartMeanings[score-1] || 'Love ❤️'}`;
+                            }
+                            
+                            if (score >= 7) {
+                                this.miniGameActive = false;
+                                document.getElementById('action-btn').style.display = 'inline-flex';
+                                setTimeout(() => this.handleAction(), 1000);
+                            }
+                        }
+
+                        if (heart.y > canvas.height) {
+                            hearts.splice(idx, 1);
+                        }
+                    });
+
+                    requestAnimationFrame(updateLoop);
+                };
+                updateLoop();
+            }
+        };
+
+        window.addEventListener('DOMContentLoaded', () => {
+            BackgroundSystem.init();
+            GameController.init();
+        });
+    </script>
+</body>
+</html>
